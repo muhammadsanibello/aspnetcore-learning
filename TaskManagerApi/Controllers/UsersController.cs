@@ -15,14 +15,6 @@ namespace TaskManagerApi.Controllers
             _userService = userService;
         }
 
-        [HttpPost]
-        public async Task<IActionResult> CreateUser(CreateUserDto dto)
-        {
-            var createdUser = await _userService.CreateUserAsync(dto);
-
-            return CreatedAtAction(nameof(GetUser), new { id = createdUser.Id}, createdUser);
-        }
-
         [HttpGet]
         public async Task<IActionResult> GetUsers()
         {

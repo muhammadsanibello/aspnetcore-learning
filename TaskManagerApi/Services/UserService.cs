@@ -3,6 +3,7 @@ using TaskManagerApi.Data;
 using TaskManagerApi.DTOs;
 using Microsoft.EntityFrameworkCore;
 using TaskManagerApi.Interfaces;
+using Microsoft.AspNetCore.Identity;
 
 namespace TaskManagerApi.Services
 {
@@ -10,34 +11,13 @@ namespace TaskManagerApi.Services
     {
         private readonly TaskManagerDbContext _context;
         private readonly ILogger<UserService> _logger;
+        private readonly UserManager<ApplicationUser> _userManager;
 
-        public UserService(TaskManagerDbContext context, ILogger<UserService> logger)
+        public UserService(TaskManagerDbContext context, ILogger<UserService> logger, UserManager<ApplicationUser> userManager)
         {
             _context = context;
             _logger = logger;
-        }
-
-        public async Task<UserDto> CreateUserAsync(CreateUserDto dto)
-        {
-            var user = new User
-            {
-                Name = dto.Name,
-                Email = dto.Email
-            };
-
-            _context.Users.Add(user);
-
-            // Commit changes to a database
-            await _context.SaveChangesAsync();
-
-            _logger.LogInformation("User {id} created", user.Id);
-
-            return new UserDto
-            {
-                Id = user.Id,
-                Name = user.Name,
-                Email = user.Email
-            };
+            _userManager = userManager;
 
         }
 

@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using TaskManagerApi.Data;
 using TaskManagerApi.DTOs;
 using TaskManagerApi.Interfaces;
@@ -10,20 +11,37 @@ namespace TaskManagerApi.Services
     {
         private readonly TaskManagerDbContext _context;
         private readonly ILogger<ProjectService> _logger;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public ProjectService(TaskManagerDbContext context, ILogger<ProjectService> logger)
+        public ProjectService(TaskManagerDbContext context, ILogger<ProjectService> logger, IHttpContextAccessor httpContextAccessor)
         {
             _context = context;
             _logger = logger;
+            _httpContextAccessor = httpContextAccessor;
+        }
+
+        private int GetCurrentUserId()
+        {
+            var userValue = _httpContextAccessor.HttpContext?
+                .User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (!int.TryParse(userValue, out var userId))
+            {
+                throw new UnauthorizedAccessException("The authenticated user's ID could not be determined.");
+            }
+
+            return userId;
         }
 
         public async Task<ProjectDto> CreateProjectAsync(CreateProjectDto dto)
         {
+            var userId = GetCurrentUserId();
+
             var project = new Project
             {
                 Name = dto.Name,
                 Description = dto.Description,
-                UserId = dto.UserId
+                UserId = userId
             };
 
             _context.Projects.Add(project);
@@ -31,7 +49,7 @@ namespace TaskManagerApi.Services
             // Commit changes to a database
             await _context.SaveChangesAsync();
 
-            _logger.LogInformation("Project {id} created", project.Id);
+            _logger.LogInformation("Project {ProjectId} created by user {UserId}", project.Id, userId);
 
             await _context.Projects.Entry(project)
                 .Reference(p => p.User)
@@ -53,9 +71,10 @@ namespace TaskManagerApi.Services
 
         public async Task<List<ProjectDto>> GetProjectsAsync()
         {
-            var projectsDto = new List<ProjectDto>();
+            var userId = GetCurrentUserId();
 
             var projects = await _context.Projects
+                .Where(p => p.UserId == userId)
                 .Include(p => p.User)
                 .Include(p => p.Tasks)
                     .ThenInclude(t => t.Status)
@@ -63,51 +82,49 @@ namespace TaskManagerApi.Services
                     .ThenInclude(t => t.Priority)
                 .ToListAsync();
 
-            foreach (var project in projects)
+            var projectsDto = projects.Select(project => new ProjectDto
             {
-                var projectDto = new ProjectDto
+                Id = project.Id,
+                Name = project.Name,
+                CreatedAt = project.CreatedAt,
+                Owner = new UserSummaryDto
                 {
-                    Id = project.Id,
-                    Name = project.Name,
-                    CreatedAt = project.CreatedAt,
-                    Owner = new UserSummaryDto
+                    Id = project.User.Id,
+                    Name = project.User.Name,
+                    Email = project.User.Email
+                },
+                Tasks = project.Tasks.Select(task => new TaskSummaryDto
+                {
+                    Id = task.Id,
+                    Title = task.Title,
+                    DueDate = task.DueDate,
+                    CreatedAt = task.CreatedAt,
+                    Status = new TaskStatusSummaryDto
                     {
-                        Id = project.User.Id,
-                        Name = project.User.Name,
-                        Email = project.User.Email
+                        Name = task.Status.Name
                     },
-                    Tasks = project.Tasks.Select(t => new TaskSummaryDto
+                    Priority = new TaskPrioritySummaryDto
                     {
-                        Id = t.Id,
-                        Title = t.Title,
-                        DueDate = t.DueDate,
-                        CreatedAt = t.CreatedAt,
-                        Status = new TaskStatusSummaryDto
-                        {
-                            Name = t.Status.Name
-                        },
-                        Priority = new TaskPrioritySummaryDto
-                        {
-                            Name = t.Priority.Name
-                        }
-                    }).ToList()
-                };
-
-                projectsDto.Add(projectDto);
-            }
+                        Name = task.Priority.Name
+                    }
+                }).ToList()
+            }).ToList();
 
             return projectsDto;
         }
 
         public async Task<ProjectDto?> GetProjectAsync(int id)
         {
+            var userId = GetCurrentUserId();
+
             var project = await _context.Projects
+                .Where(p => p.Id == id && p.UserId == userId)
                 .Include(p => p.User)
                 .Include(p => p.Tasks)
                     .ThenInclude(t => t.Status)
                 .Include(p => p.Tasks)
                     .ThenInclude(t => t.Priority)
-                .FirstOrDefaultAsync(p => p.Id == id);
+                .FirstOrDefaultAsync();
 
             if (project is null)
             {
@@ -145,24 +162,30 @@ namespace TaskManagerApi.Services
 
         public async Task<bool> UpdateProjectAsync(int id, UpdateProjectDto dto)
         {
-            var updateProject = await _context.Projects.FindAsync(id);
+            var userId = GetCurrentUserId();
 
-            if (updateProject is null)
+            var project = await _context.Projects
+                .FirstOrDefaultAsync(p => p.Id == id && p.UserId == userId);
+
+            if (project is null)
             {
-                // Project doesn`t exist
                 return false;
             }
 
             if (dto.Name is not null)
-                updateProject.Name = dto.Name;
+            {
+                project.Name = dto.Name;
+            }
 
             if (dto.Description is not null)
-                updateProject.Description = dto.Description;
+            {
+                project.Description = dto.Description;
+            }
 
             // Commit changes to a database
             await _context.SaveChangesAsync();
 
-            _logger.LogInformation("Project with id {id} updated", id);
+            _logger.LogInformation("Project {ProjectId} updated by user {UserId}", id, userId);
 
             // Project updated successfully
             return true;
@@ -170,20 +193,22 @@ namespace TaskManagerApi.Services
 
         public async Task<bool> DeleteProjectAsync(int id)
         {
-            var deleteProject = await _context.Projects.FindAsync(id);
+            var userId = GetCurrentUserId();
 
-            if (deleteProject is null)
+            var project = await _context.Projects
+                .FirstOrDefaultAsync(p => p.Id == id && p.UserId == userId);
+
+            if (project is null)
             {
-                // Project doesn`t exist
                 return false;
             }
 
-            _context.Projects.Remove(deleteProject);
+            _context.Projects.Remove(project);
 
             // Commit changes to a database
             await _context.SaveChangesAsync();
 
-            _logger.LogWarning("Project with id {id} deleted", id);
+            _logger.LogInformation("Project {ProjectId} deleted by user {UserId}", id, userId);
 
             // Project deleted successfully
             return true;

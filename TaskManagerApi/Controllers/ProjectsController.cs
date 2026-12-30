@@ -1,9 +1,11 @@
-﻿using TaskManagerApi.DTOs;
+﻿using Microsoft.AspNetCore.Authorization;
+using TaskManagerApi.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using TaskManagerApi.Interfaces;
 
 namespace TaskManagerApi.Controllers
 {
+    [Authorize]
     [Route("api/[controller]")]
     [ApiController]
     public class ProjectsController : ControllerBase

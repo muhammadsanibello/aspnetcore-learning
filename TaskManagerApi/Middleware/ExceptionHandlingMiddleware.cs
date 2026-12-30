@@ -1,5 +1,4 @@
-﻿using System.Net;
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace TaskManagerApi.Middleware
 {
@@ -24,12 +23,23 @@ namespace TaskManagerApi.Middleware
             {
                 _logger.LogError(ex, "Unhandled exception occured while processing the request.");
 
-                context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
+                var statusCode = ex switch
+                {
+                    UnauthorizedAccessException => StatusCodes.Status401Unauthorized,
+
+                    InvalidOperationException => StatusCodes.Status400BadRequest,
+
+                    _ => StatusCodes.Status500InternalServerError
+                };
+
+                context.Response.StatusCode = statusCode;
                 context.Response.ContentType = "application/json";
 
                 var errorResponse = new
                 {
-                    Message = "An unexpected error occurred."
+                    Message = statusCode == StatusCodes.Status500InternalServerError
+                        ? "An unexpected error occurred."
+                        : ex.Message
                 };
 
                 await context.Response.WriteAsync(JsonSerializer.Serialize(errorResponse));

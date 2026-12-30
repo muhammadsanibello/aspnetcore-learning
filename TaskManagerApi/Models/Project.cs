@@ -8,7 +8,7 @@
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
         public int UserId { get; set; }
-        public User? User { get; set; }
+        public ApplicationUser? User { get; set; }
 
         public ICollection<Task> Tasks { get; set; } = new List<Task>();
     }

@@ -1,11 +1,6 @@
 @TaskManagerApi_HostAddress = http://localhost:5030
 
-POST {{TaskManagerApi_HostAddress}}/api/users/
-Content-Type: application/json
-
-{
-    "name": "Musa Salihu Alhassan",
-    "email": "salihumusa20@gmail.com"
-}
+GET {{TaskManagerApi_HostAddress}}/api/projects
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyIiwibmFtZSI6Ik11aGFtbWFkIFNhbmkgQmVsbG8iLCJlbWFpbCI6Im11aGFtbWFkc2FuaTAwNkBnbWFpbC5jb20iLCJleHAiOjE3OTE0MDQ1NTAsImlzcyI6Ik15QXV0aFNlcnZlciIsImF1ZCI6IlRhc2tNYW5hZ2VyQXBpIn0.sYYcvBGULl7RGvuMhfJf1jaLIZkE3vd0II9vNnNelQo
 
 ###
